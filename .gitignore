@@ -1,0 +1,62 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Build / packaging
+build/
+dist/
+*.egg-info/
+
+# Logs
+*.log
+logs/
+wandb/
+
+# Training artifacts / checkpoints
+checkpoint-*/
+**/checkpoint-*/
+output/
+outputs/
+runs/
+
+# Model weights and large binary assets
+*.bin
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+*.tflite
+
+# Hugging Face cache / snapshots
+models--*/
+**/models--*/
+
+# Data folders that are typically large
+/data/
+/lora/data/
+
+# Project-specific heavy outputs
+output_run_v1/
+lora/duibi_output_v1/
+lora/datav1/
+
+# Misc
+*.tmp
+*.swp

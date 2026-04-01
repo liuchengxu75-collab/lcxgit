@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Qwen 本地聊天</title>
+  <style>
+    @import url("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Noto+Sans+SC:wght@400;500;700&display=swap");
+
+    :root {
+      --bg-1: #fdf8ef;
+      --bg-2: #f2f7ff;
+      --paper: #ffffff;
+      --ink: #1f2838;
+      --muted: #5f6879;
+      --line: #dce5f4;
+      --primary: #124ee8;
+      --primary-soft: #dde8ff;
+      --assistant-bg: #f7f9ff;
+      --danger: #cc3a2d;
+      --shadow: 0 18px 40px rgba(18, 78, 232, 0.12);
+      --radius-xl: 20px;
+      --radius-md: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: var(--ink);
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 8% 10%, #ffe8c5 0%, rgba(255, 232, 197, 0) 38%),
+        radial-gradient(circle at 88% 15%, #dbe8ff 0%, rgba(219, 232, 255, 0) 42%),
+        linear-gradient(140deg, var(--bg-1), var(--bg-2));
+    }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 24px 18px 30px;
+    }
+
+    .hero {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 18px;
+      margin-bottom: 14px;
+    }
+
+    .title {
+      margin: 0;
+      font-family: "Space Grotesk", sans-serif;
+      font-size: clamp(28px, 3vw, 40px);
+      line-height: 1.1;
+      letter-spacing: 0.01em;
+    }
+
+    .subtitle {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .badge {
+      border: 1px solid #bfd2ff;
+      background: rgba(255, 255, 255, 0.8);
+      border-radius: 999px;
+      font-size: 12px;
+      color: #24438a;
+      padding: 8px 12px;
+      white-space: nowrap;
+    }
+
+    .shell {
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      border-radius: var(--radius-xl);
+      background: rgba(255, 255, 255, 0.76);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(10px);
+      overflow: hidden;
+    }
+
+    .chat-box {
+      padding: 16px;
+      min-height: 380px;
+      max-height: 58vh;
+      overflow-y: auto;
+      border-bottom: 1px solid rgba(205, 216, 240, 0.8);
+    }
+
+    .msg {
+      margin-bottom: 14px;
+      line-height: 1.75;
+      white-space: pre-wrap;
+      animation: riseIn 0.22s ease-out;
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+    }
+
+    .avatar {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 12px;
+      flex-shrink: 0;
+      margin-top: 4px;
+    }
+
+    .bubble {
+      border-radius: 14px;
+      padding: 10px 12px;
+      max-width: 88%;
+      word-break: break-word;
+      border: 1px solid transparent;
+    }
+
+    .user {
+      justify-content: flex-end;
+    }
+
+    .user .avatar {
+      background: #1540a4;
+      color: #fff;
+      order: 2;
+    }
+
+    .user .bubble {
+      background: var(--primary);
+      color: #fff;
+      order: 1;
+    }
+
+    .assistant {
+      color: var(--ink);
+    }
+
+    .assistant .avatar {
+      background: #ffd08b;
+      color: #714815;
+    }
+
+    .assistant .bubble {
+      background: var(--assistant-bg);
+      border-color: #d7e4ff;
+    }
+
+    .typing {
+      display: inline-flex;
+      gap: 4px;
+      align-items: center;
+    }
+
+    .typing span {
+      width: 6px;
+      height: 6px;
+      background: #6077b7;
+      border-radius: 50%;
+      animation: blink 0.8s infinite alternate;
+    }
+
+    .typing span:nth-child(2) {
+      animation-delay: 0.2s;
+    }
+
+    .typing span:nth-child(3) {
+      animation-delay: 0.4s;
+    }
+
+    .panel {
+      padding: 14px;
+      background: rgba(250, 252, 255, 0.68);
+    }
+
+    .suggestions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .suggestion {
+      border: 1px solid #cad9fb;
+      background: #fff;
+      color: #274382;
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+    }
+
+    .input-wrap {
+      flex: 1;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 76px;
+      max-height: 220px;
+      border-radius: var(--radius-md);
+      border: 1px solid #c7d8f8;
+      padding: 12px;
+      font-size: 15px;
+      resize: none;
+      line-height: 1.6;
+      background: #fff;
+      color: var(--ink);
+      outline: none;
+      transition: border-color 0.2s ease;
+    }
+
+    textarea:focus {
+      border-color: #6d95ff;
+      box-shadow: 0 0 0 3px rgba(109, 149, 255, 0.2);
+    }
+
+    button {
+      border: 1px solid transparent;
+      background: #fff;
+      color: var(--ink);
+      border-radius: 10px;
+      padding: 11px 14px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    button:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.1);
+    }
+
+    .primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+
+    .secondary {
+      border-color: #cfdbf6;
+      color: #3d517f;
+    }
+
+    .status {
+      margin-top: 10px;
+      font-size: 13px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .status-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #2ca86f;
+      box-shadow: 0 0 0 4px rgba(44, 168, 111, 0.15);
+    }
+
+    .dot.busy {
+      background: #e58e0e;
+      box-shadow: 0 0 0 4px rgba(229, 142, 14, 0.15);
+    }
+
+    .dot.error {
+      background: var(--danger);
+      box-shadow: 0 0 0 4px rgba(204, 58, 45, 0.14);
+    }
+
+    .params {
+      border-top: 1px solid #dbe4f7;
+      margin-top: 12px;
+      padding-top: 12px;
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .params label {
+      font-size: 13px;
+      color: #344872;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #f1f5ff;
+      border: 1px solid #d8e4ff;
+      border-radius: 9px;
+      padding: 6px 8px;
+    }
+
+    .params input {
+      width: 84px;
+      border: 1px solid #bfd1fb;
+      border-radius: 6px;
+      padding: 5px 6px;
+      outline: none;
+      font-size: 13px;
+      color: var(--ink);
+      background: #fff;
+    }
+
+    .params input:focus {
+      border-color: #6d95ff;
+    }
+
+    .warning {
+      color: var(--danger);
+      font-size: 12px;
+      margin-top: 6px;
+      min-height: 18px;
+    }
+
+    .char-count {
+      text-align: right;
+      font-size: 12px;
+      color: #6b7384;
+      margin-top: 6px;
+    }
+
+    @keyframes blink {
+      from { opacity: 0.5; transform: translateY(0); }
+      to { opacity: 1; transform: translateY(-2px); }
+    }
+
+    @keyframes riseIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 860px) {
+      .hero {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
+      .chat-box {
+        max-height: 52vh;
+      }
+
+      .toolbar {
+        flex-wrap: wrap;
+      }
+
+      .toolbar button {
+        flex: 1;
+        min-width: 110px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="hero">
+      <div>
+        <h1 class="title">Qwen Local Lab</h1>
+        <div class="subtitle">更清晰的对话、参数可控、移动端友好</div>
+      </div>
+      <div class="badge">Local API · /chat</div>
+    </div>
+
+    <div class="shell">
+      <div id="chatBox" class="chat-box"></div>
+
+      <div class="panel">
+        <div class="suggestions">
+          <button class="suggestion" data-text="帮我总结今天的工作重点">总结工作重点</button>
+          <button class="suggestion" data-text="请把这段文字改写得更正式">润色文本</button>
+          <button class="suggestion" data-text="写一个 Python 快速排序示例并解释">代码示例</button>
+        </div>
+
+        <div class="toolbar">
+          <div class="input-wrap">
+            <textarea id="inputBox" placeholder="输入问题，Enter 发送，Shift+Enter 换行..."></textarea>
+            <div id="charCount" class="char-count">0 / 4000</div>
+          </div>
+          <button id="sendBtn" class="primary">发送</button>
+          <button id="clearBtn" class="secondary">清空</button>
+        </div>
+
+        <div class="params">
+          <label>
+            temperature
+            <input id="temperature" type="number" step="0.1" value="0.7" />
+          </label>
+          <label>
+            top_p
+            <input id="topP" type="number" step="0.1" value="0.9" />
+          </label>
+          <label>
+            max_new_tokens
+            <input id="maxTokens" type="number" step="1" value="512" />
+          </label>
+        </div>
+        <div id="warning" class="warning"></div>
+
+        <div class="status">
+          <div class="status-left">
+            <span id="statusDot" class="dot"></span>
+            <span id="statusText">就绪</span>
+          </div>
+          <div>会话自动保存到浏览器本地</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const API_URL = "http://127.0.0.1:8000/chat";
+    const STORAGE_KEY = "qwen-local-chat-history-v2";
+    const PARAMS_KEY = "qwen-local-chat-params-v2";
+    const DEFAULT_SYSTEM_PROMPT = "你是一个有帮助、准确、简洁的AI助手。";
+    const MAX_INPUT_LEN = 4000;
+
+    const chatBox = document.getElementById("chatBox");
+    const inputBox = document.getElementById("inputBox");
+    const sendBtn = document.getElementById("sendBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const statusTextEl = document.getElementById("statusText");
+    const statusDotEl = document.getElementById("statusDot");
+    const warningEl = document.getElementById("warning");
+    const charCountEl = document.getElementById("charCount");
+
+    const temperatureEl = document.getElementById("temperature");
+    const topPEl = document.getElementById("topP");
+    const maxTokensEl = document.getElementById("maxTokens");
+
+    const suggestionButtons = Array.from(document.querySelectorAll(".suggestion"));
+
+    let isRequesting = false;
+    let messages = [
+      { role: "system", content: DEFAULT_SYSTEM_PROMPT }
+    ];
+
+    function setStatus(text, type = "ready") {
+      statusTextEl.textContent = text;
+      statusDotEl.classList.remove("busy", "error");
+      if (type === "busy") statusDotEl.classList.add("busy");
+      if (type === "error") statusDotEl.classList.add("error");
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+    }
+
+    function readNumber(el, defaultValue) {
+      const raw = Number(el.value);
+      return Number.isFinite(raw) ? raw : defaultValue;
+    }
+
+    function clampParams() {
+      const temperature = Math.min(Math.max(readNumber(temperatureEl, 0.7), 0), 2);
+      const topP = Math.min(Math.max(readNumber(topPEl, 0.9), 0), 1);
+      const maxTokens = Math.round(Math.min(Math.max(readNumber(maxTokensEl, 512), 1), 4096));
+
+      temperatureEl.value = String(temperature);
+      topPEl.value = String(topP);
+      maxTokensEl.value = String(maxTokens);
+
+      if (temperature === 0 && topP < 1) {
+        warningEl.textContent = "temperature=0 时建议 top_p=1，当前会自动保留你的设置。";
+      } else {
+        warningEl.textContent = "";
+      }
+
+      return { temperature, topP, maxTokens };
+    }
+
+    function autoResizeInput() {
+      inputBox.style.height = "auto";
+      inputBox.style.height = Math.min(inputBox.scrollHeight, 220) + "px";
+    }
+
+    function updateCharCount() {
+      const len = inputBox.value.length;
+      charCountEl.textContent = len + " / " + MAX_INPUT_LEN;
+      charCountEl.style.color = len > MAX_INPUT_LEN ? "#cc3a2d" : "#6b7384";
+    }
+
+    function saveState() {
+      const storable = messages.filter((m) => m.role !== "system");
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(storable));
+      localStorage.setItem(
+        PARAMS_KEY,
+        JSON.stringify({
+          temperature: temperatureEl.value,
+          top_p: topPEl.value,
+          max_new_tokens: maxTokensEl.value
+        })
+      );
+    }
+
+    function loadState() {
+      try {
+        const savedMessages = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+        if (Array.isArray(savedMessages) && savedMessages.length > 0) {
+          messages = [{ role: "system", content: DEFAULT_SYSTEM_PROMPT }, ...savedMessages];
+        }
+      } catch (err) {
+        console.warn("读取会话失败:", err);
+      }
+
+      try {
+        const savedParams = JSON.parse(localStorage.getItem(PARAMS_KEY) || "{}");
+        if (savedParams.temperature !== undefined) temperatureEl.value = savedParams.temperature;
+        if (savedParams.top_p !== undefined) topPEl.value = savedParams.top_p;
+        if (savedParams.max_new_tokens !== undefined) maxTokensEl.value = savedParams.max_new_tokens;
+      } catch (err) {
+        console.warn("读取参数失败:", err);
+      }
+    }
+
+    function bubbleHtml(msg) {
+      const isUser = msg.role === "user";
+      const avatar = isUser ? "你" : "Q";
+      const text = escapeHtml(msg.content).replaceAll("\n", "<br>");
+      return (
+        '<div class="msg ' + (isUser ? "user" : "assistant") + '">' +
+          '<span class="avatar">' + avatar + '</span>' +
+          '<div class="bubble">' + text + "</div>" +
+        "</div>"
+      );
+    }
+
+    function renderMessages() {
+      chatBox.innerHTML = "";
+      for (const msg of messages) {
+        if (msg.role === "system") continue;
+
+        chatBox.insertAdjacentHTML("beforeend", bubbleHtml(msg));
+      }
+
+      if (isRequesting) {
+        chatBox.insertAdjacentHTML(
+          "beforeend",
+          '<div class="msg assistant">' +
+            '<span class="avatar">Q</span>' +
+            '<div class="bubble"><span class="typing"><span></span><span></span><span></span></span></div>' +
+          "</div>"
+        );
+      }
+
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    async function sendMessage() {
+      if (isRequesting) return;
+
+      const content = inputBox.value.trim();
+      if (!content) return;
+      if (content.length > MAX_INPUT_LEN) {
+        setStatus("输入太长，请精简后再发送", "error");
+        return;
+      }
+
+      clampParams();
+
+      messages.push({ role: "user", content });
+      saveState();
+      isRequesting = true;
+      renderMessages();
+
+      inputBox.value = "";
+      updateCharCount();
+      autoResizeInput();
+
+      sendBtn.disabled = true;
+      clearBtn.disabled = true;
+      setStatus("模型生成中...", "busy");
+
+      const params = clampParams();
+
+      try {
+        const resp = await fetch(API_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            messages,
+            temperature: params.temperature,
+            top_p: params.topP,
+            max_new_tokens: params.maxTokens
+          })
+        });
+
+        if (!resp.ok) {
+          throw new Error("请求失败：" + resp.status);
+        }
+
+        const data = await resp.json();
+        messages.push({ role: "assistant", content: data.response || "" });
+        saveState();
+        renderMessages();
+        setStatus("完成", "ready");
+      } catch (err) {
+        console.error(err);
+        messages.push({
+          role: "assistant",
+          content: "出错了：" + err.message
+        });
+        saveState();
+        renderMessages();
+        setStatus("请求失败", "error");
+      } finally {
+        isRequesting = false;
+        sendBtn.disabled = false;
+        clearBtn.disabled = false;
+        renderMessages();
+      }
+    }
+
+    sendBtn.addEventListener("click", sendMessage);
+
+    inputBox.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    inputBox.addEventListener("input", () => {
+      autoResizeInput();
+      updateCharCount();
+    });
+
+    [temperatureEl, topPEl, maxTokensEl].forEach((el) => {
+      el.addEventListener("change", () => {
+        clampParams();
+        saveState();
+      });
+    });
+
+    suggestionButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        inputBox.value = btn.dataset.text || "";
+        autoResizeInput();
+        updateCharCount();
+        inputBox.focus();
+      });
+    });
+
+    clearBtn.addEventListener("click", () => {
+      if (isRequesting) return;
+      messages = [
+        { role: "system", content: DEFAULT_SYSTEM_PROMPT }
+      ];
+      localStorage.removeItem(STORAGE_KEY);
+      renderMessages();
+      setStatus("会话已清空", "ready");
+    });
+
+    loadState();
+    clampParams();
+    autoResizeInput();
+    updateCharCount();
+    renderMessages();
+  </script>
+</body>
+</html>
